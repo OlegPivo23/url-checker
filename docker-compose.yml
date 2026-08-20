@@ -6,6 +6,7 @@ services:
       PORT: 3000
       CORS_ORIGIN: http://localhost:5173
       REQUEST_TIMEOUT_MS: 10000
+      LOKI_URL: http://loki:3100
     ports:
       - "3000:3000"
     healthcheck:
@@ -21,6 +22,9 @@ services:
       retries: 10
       start_period: 5s
     restart: unless-stopped
+    depends_on:
+      loki:
+        condition: service_started
 
   frontend:
     build:
@@ -31,3 +35,30 @@ services:
     ports:
       - "5173:80"
     restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: --config.file=/etc/prometheus/prometheus.yml
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.3
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./observability/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  loki-data:
